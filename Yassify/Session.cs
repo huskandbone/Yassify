@@ -19,9 +19,16 @@ public sealed class Session : IDisposable
     public string DiskSha = "";                       // what the file on disk is now
     public MdlFile? Model;                            // parsed original, for the parts list
     /// <summary>0.1.1: the opened file has the half-done 8-bone change 0.1.0 left (weights 4, bone numbers 8 to a point).</summary>
-    public bool NeedsRepair => Model != null && !_repairSaved && Model.AnyMixedWeights;
+    /// <summary>0.1.5: or its bone names were added by 0.1.4 or older in a way Penumbra can't read past (an item swap or
+    /// Advanced Editing then saves those bones with no name).</summary>
+    public bool NeedsRepair => Model != null && !_repairSaved && (Model.AnyMixedWeights || !Model.NamesReadableByPenumbra);
     bool _repairSaved;                                // this session's save already put it right on disk
-    public const string RepairHint = "This piece was saved by an older Yassify that left its 8-bone change half done (it can crease in game). Save into my mod to fix it.";
+    public string RepairHint => Model != null && Model.AnyMixedWeights
+        ? "This piece was saved by an older Yassify that left its 8-bone change half done (it can crease in game). Save into my mod to fix it."
+        : "This piece was saved by an older Yassify whose bone names a Penumbra item swap or Advanced Editing would lose. Save into my mod to fix it before you swap it.";
+    public string RepairNote => Model != null && Model.AnyMixedWeights
+        ? "(Nothing else changed - this save just fixes the half-done 8-bone change.)"
+        : "(Nothing else changed - this save just tidies the bone names so an item swap keeps them.)";
     public EditSettings Edit = new();
     public EditResult? Last;
     public string Status = "";
@@ -385,6 +392,7 @@ public sealed class Session : IDisposable
                 _p.Backups.KeepPerFile = _p.Config.KeepBackups;
                 string note = Describe(settings);
                 if (r.Repaired) note = note == "saved" ? "8-bone fix" : note + ", 8-bone fix";   // shown in the Backups list
+                if (r.NamesRepaired) note = note == "saved" ? "name fix" : note + ", name fix";
                 _p.Backups.SaveInto(modRoot, item.ModDir, item.ModName, item.RelPath, r.Bytes, expect, note, SavedYas.From(settings));
                 _p.Framework.RunOnFrameworkThread(() =>
                 {
