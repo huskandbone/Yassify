@@ -570,6 +570,14 @@ public sealed class MainWindow : Window
         ImGui.EndGroup();
         if (_p.Body != null && !_p.BodyLoading && item.Race.Length > 0 && _p.BodyRaces.Count > 0 && !_p.BodyRaces.Contains(item.Race))
             Theme.Wrapped($"This piece is for {item.Race}; your body is {string.Join("/", _p.BodyRaces)} - the jiggle may land a little off.", Theme.Peach);
+        if (s.Model is { UnnamedBoneCount: > 0 } um)
+        {
+            Theme.IconText(FontAwesomeIcon.ExclamationTriangle, $"{um.UnnamedBoneCount} bone{(um.UnnamedBoneCount == 1 ? " has" : "s have")} no name in this piece", Theme.Peach, Theme.Peach);
+            Theme.Wrapped("Parts weighted to them follow the wrong bone in game (a thigh or foot moving with the head, say). This happens when a piece " +
+                          "saved by Yassify 0.1.4 or older goes through a Penumbra item swap or Advanced Editing. The lost names can't be read back " +
+                          "from the file, so adding YAS again won't fix it: put back the piece from before the swap, save it once in this Yassify, " +
+                          "then swap it again.", Theme.Cream);
+        }
         // live preview, peek, close
         bool live = _p.Config.LivePreview;
         if (ImGui.Checkbox("Live on my character", ref live))
@@ -612,7 +620,7 @@ public sealed class MainWindow : Window
         ImGui.Separator();
         if (s.Error.Length > 0) Theme.IconText(FontAwesomeIcon.HeartCircleExclamation, s.Error, Theme.Rose, Theme.Rose);
         else if (s.Busy) Theme.IconText(FontAwesomeIcon.Sync, "Working on it...", Theme.Lilac, Theme.Muted);
-        else Theme.Wrapped(s.Status, s.Status.StartsWith("Saved") ? Theme.Mint : s.Status == Session.RepairHint ? Theme.Peach : Theme.Muted);
+        else Theme.Wrapped(s.Status, s.Status.StartsWith("Saved") ? Theme.Mint : s.Status == s.RepairHint ? Theme.Peach : Theme.Muted);
         if (s.Last != null && s.Last.Report.Count > 0 && ImGui.IsItemHovered()) ImGui.SetTooltip(string.Join("\n", s.Last.Report));
         ImGui.Spacing();
         if (Theme.BigButton(FontAwesomeIcon.WandMagicSparkles, "Save into my mod", !s.Busy)) _confirmSave = true;
@@ -629,7 +637,7 @@ public sealed class MainWindow : Window
             Theme.IconText(FontAwesomeIcon.WandMagicSparkles, $"Write this into {item.ModName}?", Theme.Pink);
             ImGui.TextDisabled(item.RelPath);
             ImGui.Text("The file as it is now is backed up first - the Backups tab puts it back.");
-            if (!s.Edit.Any) Theme.Wrapped(s.NeedsRepair ? "(Nothing else changed - this save just fixes the half-done 8-bone change.)"
+            if (!s.Edit.Any) Theme.Wrapped(s.NeedsRepair ? s.RepairNote
                                                          : "(You haven't changed anything yet - it would save the piece as it is.)", Theme.Peach);
             ImGui.Spacing();
             if (Theme.BigButton(FontAwesomeIcon.Heart, "Yes, save it")) { s.Save(); ImGui.CloseCurrentPopup(); }

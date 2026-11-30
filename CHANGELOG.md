@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.1.5
+
+Fix: bones Yassify added could lose their names when the piece went through a Penumbra item swap. Save a yassified piece once in 0.1.5 before you swap it.
+
+What happened
+
+A pair of pants was yassified, then item-swapped in Penumbra onto another item. After the swap, the thigh and the front of the foot moved with the wrong bone (it looked like they followed the head). Yassifying the swapped pants again didn't help.
+
+What we found
+
+The game finds each bone by its name. Yassify added the names of the YAS bones with a little padding after each one. The game doesn't mind that, so the piece looked fine. But Penumbra reads the list of names a different way, and the padding made it stop before the last names. When Penumbra rewrote the piece (an item swap, or saving in Advanced Editing), those bones were saved with no name at all.
+
+What 0.1.5 changes
+
+- Bone names are now stored back to back, the way the game's own files have them, so Penumbra reads every one.
+- Opening a piece saved by an older Yassify says so. Saving it - even with no other change - tidies its names, so you can swap it safely afterwards. The Backups list shows it as "name fix".
+- If a piece already lost bone names (it was swapped after an older Yassify), a note at the top says how many. The old names can't be read back from the file, so yassifying it again won't fix it. Put back the piece from before the swap, save it once in 0.1.5, then swap it again.
+
+Checked on the pants that showed it: the yassified pants from before the swap read back with every bone named after a 0.1.5 save, and the already-swapped pants are flagged with their 11 unnamed bones. Pieces Yassify hadn't touched save exactly as before.
+
 ## 0.1.4
 
 New: a heads-up when two YAS skeletons are switched on at once.

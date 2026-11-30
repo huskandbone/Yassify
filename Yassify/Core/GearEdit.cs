@@ -164,6 +164,7 @@ public sealed class EditResult
     public List<string> Report = new();
     public int PointsMoved, PointsReweighted, PointsWithYas, BonesAdded, TableFull, FarFromBody;
     public bool Widened;
+    public bool NamesRepaired;                       // 0.1.5: names re-packed so Penumbra reads them all (files from 0.1.4 and older)
     public bool Repaired;                            // 0.1.1: the file had weights 4 / bone numbers 8 to a point (from 0.1.0); both are 8 now
     /// <summary>Seams with your other pieces: points that took the other piece's weights, points where this one
     /// has jiggle but the other piece has none (the seam can open there), and which pieces.</summary>
@@ -259,6 +260,7 @@ public static class GearEditor
     };
 
     public const string RepairedNote = "Fixed the half-done 8-bone change an older Yassify left in this piece.";
+    public const string NamesRepairedNote = "Tidied the bone names an older Yassify added, so a Penumbra item swap or Advanced Editing keeps them.";
 
     public static bool IsYas(string bone) => bone.StartsWith("iv_") || bone.StartsWith("ya_");
 
@@ -644,10 +646,13 @@ public static class GearEditor
         // 0.1.1: a piece 0.1.0 saved with "8 bones" on can keep its weights 4 to a point and its bone numbers 8 to a point
         // (it missed weights stored as type 5) - the game misreads that. Put right whatever else is asked for, even nothing.
         if (m.AnyMixedWeights && m.WidenTo8(out _, onlyMixed: true)) res.Repaired = true;
+        // 0.1.5: names added by 0.1.4 and older were padded in a way Penumbra can't read past - pack them back to back
+        if (!m.NamesReadableByPenumbra) { m.RepackNames(); res.NamesRepaired = true; }
         if (!s.Any)
         {
-            res.Bytes = res.Repaired ? m.Write() : original;
+            res.Bytes = res.Repaired || res.NamesRepaired ? m.Write() : original;
             if (res.Repaired) res.Report.Add(RepairedNote);
+            if (res.NamesRepaired) res.Report.Add(NamesRepairedNote);
             return res;
         }
         var (pivots, wholePivot) = Pivots(m);
@@ -1302,6 +1307,7 @@ public static class GearEditor
         res.Bytes = m.Write();
         if (res.Widened) res.Report.Add("Points can now hold 8 bones (was 4).");
         if (res.Repaired) res.Report.Add(RepairedNote);
+        if (res.NamesRepaired) res.Report.Add(NamesRepairedNote);
         if (res.BonesAdded > 0) res.Report.Add($"Added {res.BonesAdded} bone(s): {string.Join(", ", addedBones.OrderBy(x => x))}.");
         if (res.TableFull > 0) res.Report.Add($"{res.TableFull} point(s) lost a bone: that piece already uses 64 bones.");
         if (res.FarFromBody > 0) res.Report.Add($"{res.FarFromBody} point(s) too far from the body to take weights.");

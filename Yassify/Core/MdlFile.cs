@@ -303,6 +303,8 @@ public sealed class MdlFile
     // ---------------------------------------------------------------- write
     public byte[] Write()
     {
+        // a piece saved by an older Yassify: put its names where Penumbra can read them (nothing else changes)
+        if (!NamesReadableByPenumbra) RepackNames();
         var hdr = new MemoryStream();
         var w = new BinaryWriter(hdr);
         // body of the header after the declarations (the "runtime" part)
@@ -436,20 +438,87 @@ public sealed class MdlFile
     // ---------------------------------------------------------------- bones
     public int BoneIndex(string name) => BoneNames.IndexOf(name);
 
-    /// <summary>Appends a string to the string block (kept a multiple of 4
-    /// long like the game's files) and returns its offset.</summary>
-    uint AddString(string s)
+    // ---------------------------------------------------------------- names (the string block)
+    // The game finds a name by its offset, so it doesn't mind gaps. Penumbra doesn't: it reads exactly StringCount names one
+    // after another and looks each offset up among those. Builds up to 0.1.4 padded every name they added to a multiple of 4,
+    // so each pad byte counted as an empty "name" there and the last real names fell off the end. The game still found them,
+    // but anything Penumbra rewrites (item swaps, Advanced Editing) wrote those bones back with NO name - their points then
+    // follow the wrong bone in game. So names are now always packed back to back, with padding only after the last one.
+
+    IEnumerable<uint> ElementParentOffsets()
     {
-        uint off = (uint)Strings.Length;
-        var add = Encoding.UTF8.GetBytes(s + "\0");
-        var ns = new byte[Strings.Length + add.Length];
-        Buffer.BlockCopy(Strings, 0, ns, 0, Strings.Length);
-        Buffer.BlockCopy(add, 0, ns, Strings.Length, add.Length);
-        int padded = (ns.Length + 3) / 4 * 4;
-        if (padded != ns.Length) Array.Resize(ref ns, padded);
-        Strings = ns;
-        _stringCount++;
-        return off;
+        for (int i = 0; i + 32 <= _elementIds.Length; i += 32) yield return BitConverter.ToUInt32(_elementIds, i + 4);
+    }
+
+    IEnumerable<uint> NameOffsetsInUse()
+    {
+        for (int i = 0; i + 4 <= _attrOffsets.Length; i += 4) yield return BitConverter.ToUInt32(_attrOffsets, i);
+        for (int i = 0; i + 4 <= _materialOffsets.Length; i += 4) yield return BitConverter.ToUInt32(_materialOffsets, i);
+        foreach (var o in BoneNameOffsets) yield return o;
+        foreach (var sh in Shapes) yield return sh.NameOffset;
+        foreach (var o in ElementParentOffsets()) yield return o;
+    }
+
+    /// <summary>True when Penumbra would read every name this model uses (StringCount names back to back cover them all).</summary>
+    public bool NamesReadableByPenumbra
+    {
+        get
+        {
+            var starts = new HashSet<uint>();
+            int p = 0;
+            for (int i = 0; i < _stringCount && p <= Strings.Length; i++)
+            {
+                starts.Add((uint)p);
+                int e = Array.IndexOf(Strings, (byte)0, p);
+                if (e < 0) break;
+                p = e + 1;
+            }
+            return NameOffsetsInUse().All(starts.Contains);
+        }
+    }
+
+    /// <summary>Bones whose name is empty - left behind when Penumbra rewrote a piece saved by Yassify 0.1.4 or older
+    /// (see above). Their points follow the wrong bone in game, and the old names can't be worked out from the file.</summary>
+    public int UnnamedBoneCount => BoneNames.Count(n => n.Length == 0);
+
+    /// <summary>Rebuilds the string block with every name back to back (in the order they were in, then any new ones), one
+    /// pad at the end, and points everything that uses a name at its new place.</summary>
+    public void RepackNames()
+    {
+        var parents = ElementParentOffsets().Select(Str).ToList();
+        var shapeNames = Shapes.Select(sh => sh.Name).ToList();
+        var used = new HashSet<string>(AttributeNames.Concat(MaterialNames).Concat(BoneNames).Concat(shapeNames).Concat(parents));
+        var order = new List<string>();
+        var seen = new HashSet<string>();
+        int p = 0;
+        while (p < Strings.Length)
+        {
+            int e = Array.IndexOf(Strings, (byte)0, p);
+            if (e < 0) e = Strings.Length;
+            var nm = Encoding.UTF8.GetString(Strings, p, e - p);
+            if (nm.Length > 0 && seen.Add(nm)) order.Add(nm);   // keeps any unused names too, as they were
+            p = e + 1;
+        }
+        foreach (var nm in AttributeNames.Concat(BoneNames).Concat(MaterialNames).Concat(shapeNames).Concat(parents))
+            if (used.Contains(nm) && seen.Add(nm)) order.Add(nm);   // includes "" if a broken bone still points at nothing
+        var block = new List<byte>();
+        var at = new Dictionary<string, uint>();
+        foreach (var nm in order)
+        {
+            at[nm] = (uint)block.Count;
+            block.AddRange(Encoding.UTF8.GetBytes(nm));
+            block.Add(0);
+        }
+        while (block.Count % 4 != 0) block.Add(0);
+        int oldLen = Strings.Length;
+        Strings = block.ToArray();
+        _stringCount = (ushort)order.Count;
+        for (int i = 0; i < AttributeNames.Count; i++) BitConverter.TryWriteBytes(_attrOffsets.AsSpan(4 * i), at[AttributeNames[i]]);
+        for (int i = 0; i < MaterialNames.Count; i++) BitConverter.TryWriteBytes(_materialOffsets.AsSpan(4 * i), at[MaterialNames[i]]);
+        for (int i = 0; i < BoneNames.Count; i++) BoneNameOffsets[i] = at[BoneNames[i]];
+        foreach (var sh in Shapes) sh.NameOffset = at[sh.Name];
+        for (int i = 0, k = 0; i + 32 <= _elementIds.Length; i += 32, k++) BitConverter.TryWriteBytes(_elementIds.AsSpan(i + 4), at[parents[k]]);
+        if (Strings.Length != oldLen) Dirty = true;   // header size changed: re-align the boxes when writing
     }
 
     /// <summary>Adds a bone name to the model (if missing) and returns its index.</summary>
@@ -458,9 +527,9 @@ public sealed class MdlFile
         int i = BoneIndex(name);
         if (i >= 0) return i;
         if (BoneNames.Count >= 0xFFFF) throw new MdlException("too many bones");
-        uint off = AddString(name);
-        BoneNameOffsets.Add(off);
+        BoneNameOffsets.Add(0);
         BoneNames.Add(name);
+        RepackNames();
         BoneBoxes.Add(BoneBoxes.Count > 0 ? (byte[])BoneBoxes[0].Clone() : DefaultBox());
         BoneCount = (ushort)BoneNames.Count;
         Dirty = true;
@@ -1007,8 +1076,9 @@ public sealed class MdlFile
         // 5. rebuild the shape tables: every other shape as it was, this one new
         if (si < 0)
         {
-            var sh = new MdlShape { Name = name, NameOffset = AddString(name) };
+            var sh = new MdlShape { Name = name };
             Shapes.Add(sh);
+            RepackNames();
             si = Shapes.Count - 1;
         }
         var runs = new List<List<(int lod, MdlShapeMesh sm, List<(ushort, ushort)> vals)>>();
