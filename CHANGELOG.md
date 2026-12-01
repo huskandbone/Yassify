@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.1.6
+
+Fix: a hard, chunky outline round the breasts on some tops.
+
+What happened
+
+On some tops the breasts were shaded with a hard edge round the bottom and sides, standing still or moving. Other tops looked fine.
+
+What we found
+
+Under the breast the skin folds in, and the body's breast weight changes fast there: about half on the breast bone on one side, none on the ribs on the other. Yassify copied that onto the cloth point by point.
+
+- Tops with many small triangles get a smooth fade.
+- Coarser tops have points about 2 cm apart there, so one point landed on the breast and the next one under the fold: the whole change happened across a single triangle. The Darkin Crush shirt went from about half to nothing in one step.
+- Cloth that bridges the fold instead of following it in took the weight of whichever side was nearest, so neighbouring points flipped between "breast" and "ribs".
+
+What 0.1.6 changes
+
+- The breasts' share now fades over a few of the top's own triangles, so even a coarse top gets a soft edge. On the Crush shirt the biggest step between neighbouring points is 24% instead of 41%. The middle of the breast keeps almost all its bounce (69% instead of 72%).
+- Cloth sitting off the skin takes the breasts' share from the skin around it (3 cm), not just the one closest spot. On a halter top: 253 hard steps down to 19.
+- Only the breasts' share changes. Every other bone's weight stays as it was. Cloth lying on the skin stays within about 7% of the skin's own share (8% at most on the Crush shirt), so it still moves with it.
+- Works for every fit ("As made", "Hugs the skin", "Flowy"). "Flowy" didn't even out the breasts before.
+
+For a top you yassified before: open it, tick "Add YAS jiggle" on the Jiggle tab and save. The edge is smoothed on the saved piece, so you don't need the original back.
+
 ## 0.1.5
 
 Fix: bones Yassify added could lose their names when the piece went through a Penumbra item swap. Save a yassified piece once in 0.1.5 before you swap it.

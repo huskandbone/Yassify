@@ -145,6 +145,10 @@ public sealed class NearestCache
     /// <summary>The Soft fit's spread weights per point, and per LOD what they were worked out for (the width, which parts).</summary>
     public readonly Dictionary<(int mesh, int v), Dictionary<string, float>> Soft = new();
     public readonly Dictionary<int, string> SoftKeys = new();
+    /// <summary>0.1.6: the skin's weights under each point spread over the cloth around it (ChestRadius), for the breasts' share
+    /// only - see ChestDonor.</summary>
+    public readonly Dictionary<(int mesh, int v), Dictionary<string, float>> Chest = new();
+    public readonly Dictionary<int, string> ChestKeys = new();
     /// <summary>Where each point lies on the piece's own skin and on the other piece's (Tight / following the other piece):
     /// the spots stay put while only sliders move (the skin's weights are read fresh each time).</summary>
     public readonly Dictionary<int, (float d, int tri, Vector3 bar)[]> OwnHits = new(), OtherHits = new();
@@ -153,7 +157,7 @@ public sealed class NearestCache
     public string RefitKey = "";
     public object? RefitOf;                              // the file they were worked out on
     public Dictionary<int, (Vector3[] move, Quaternion[] turn)>? RefitMoves;
-    public void Clear() { Hits.Clear(); Soft.Clear(); SoftKeys.Clear(); OwnHits.Clear(); OtherHits.Clear(); OtherFor = null; Key = ""; }
+    public void Clear() { Hits.Clear(); Soft.Clear(); SoftKeys.Clear(); Chest.Clear(); ChestKeys.Clear(); OwnHits.Clear(); OtherHits.Clear(); OtherFor = null; Key = ""; }
 }
 
 public sealed class EditResult
@@ -173,6 +177,7 @@ public sealed class EditResult
     public int OtherBodyPoints;
     /// <summary>Points whose breast share the Chest slider changed (raised to the skin's, or scaled).</summary>
     public int ChestChanged;
+    public int ChestSmoothed;            // 0.1.6: points whose breast share was evened out over the cloth (SmoothBreasts)
     /// <summary>0.1.15: points that copied the skin under them (Tight), points with spread jiggle (Soft), and points that
     /// took the skin of the other piece you're wearing (Tight or following the upper / lower body).</summary>
     public int TightPoints, SoftPoints, OtherSkinPoints;
@@ -499,6 +504,172 @@ public static class GearEditor
         return res;
     }
 
+    /// <summary>0.1.6: how wide the skin's breast share is evened out for cloth off the skin, and from how far off the skin
+    /// (fully past ChestOffFull). Under the breast the skin folds in: cloth bridging that fold took its weights from whichever
+    /// side was nearest - the breast (about half on the breast bone) or the ribs (none) - and neighbouring points flipped
+    /// between the two, a hard line round the breast when it moved. Cloth on the skin keeps the skin's own weights exactly.</summary>
+    public const float ChestRadius = 0.03f, ChestOffStart = 0.002f, ChestOffFull = 0.008f;
+
+    /// <summary>The skin weights the breasts' share is read from: the spot's own on the skin, the spread ones off it.</summary>
+    public static Dictionary<string, float>? ChestDonor(Dictionary<string, float>? donor, Dictionary<string, float>? spread, float dist)
+    {
+        if (donor == null || spread == null || spread.Count == 0) return donor;
+        float t = Math.Clamp((dist - ChestOffStart) / (ChestOffFull - ChestOffStart), 0f, 1f);
+        t = t * t * (3 - 2 * t);
+        return t <= 0f ? donor : Blend(donor, spread, t);
+    }
+
+    /// <summary>0.1.6, for weights copied whole (Hugs the skin): only the breasts' share moves toward the spread skin's,
+    /// per side - what comes off goes onto the chest (j_sebo_c), what is added comes from the spine. Every other bone stays.</summary>
+    public static Dictionary<string, float> EvenBreasts(Dictionary<string, float> w, Dictionary<string, float>? spread, float dist)
+    {
+        if (spread == null || spread.Count == 0) return w;
+        float t = Math.Clamp((dist - ChestOffStart) / (ChestOffFull - ChestOffStart), 0f, 1f);
+        t = t * t * (3 - 2 * t);
+        float tot = w.Values.Sum(), st = spread.Values.Sum();
+        if (t <= 0f || tot <= 1e-6f || st <= 1e-6f) return w;
+        Dictionary<string, float>? res = null;
+        foreach (var (jm, iv) in Breasts)
+        {
+            var cur = res ?? w;
+            float gm = cur.GetValueOrDefault(jm), gi = cur.GetValueOrDefault(iv), gear = gm + gi;
+            float sm = spread.GetValueOrDefault(jm) / st * tot, si = spread.GetValueOrDefault(iv) / st * tot;
+            float want = gear + (sm + si - gear) * t;
+            if (MathF.Abs(want - gear) < 0.25f / 255f * tot) continue;
+            res ??= new Dictionary<string, float>(w);
+            if (want < gear)
+            {
+                float k = want / gear;
+                if (gm > 0) res[jm] = gm * k;
+                if (gi > 0) res[iv] = gi * k;
+                res["j_sebo_c"] = res.GetValueOrDefault("j_sebo_c") + gear * (1 - k);
+            }
+            else
+            {
+                var pool = res.Where(kv => kv.Value > 1e-6f && BreastPool.Contains(kv.Key)).ToList();
+                float have = pool.Sum(kv => kv.Value), add = MathF.Min(want - gear, have);
+                if (add <= 1e-6f) continue;
+                foreach (var kv in pool) res[kv.Key] = kv.Value - add * (kv.Value / have);
+                float rm = sm + si > 1e-6f ? sm / (sm + si) : gear > 1e-6f ? gm / gear : 1f;
+                res[jm] = res.GetValueOrDefault(jm) + add * rm;
+                if (add * (1 - rm) > 1e-6f) res[iv] = res.GetValueOrDefault(iv) + add * (1 - rm);
+            }
+        }
+        if (res == null) return w;
+        foreach (var key in res.Where(kv => kv.Value <= 1e-6f).Select(kv => kv.Key).ToList()) res.Remove(key);
+        return res;
+    }
+
+    public const int BreastPasses = 3;
+
+    /// <summary>0.1.6: the breasts' share evened out over the cloth's own neighbours (points on one spot count as one, so a
+    /// seam smooths through), a few passes - so the bounce fades in over at least a couple of the cloth's triangles. On a
+    /// fine mesh that is a few millimetres and changes next to nothing; on a coarse one (points 2 cm apart) the share went
+    /// from about half to none across one triangle where the skin folds under the breast, and the shading broke into a hard
+    /// outline round it. Only the breasts' share moves (EvenTo); every other bone stays. Returns how many points changed.</summary>
+    static int SmoothBreasts(MdlFile m, int mi, int passes, Action<int, Dictionary<string, float>> write)
+    {
+        var me = m.Meshes[mi];
+        int n = me.VertexCount;
+        if (passes <= 0 || n == 0 || me.BoneTableIndex >= m.BoneTables.Count) return 0;
+        var table = m.BoneTables[me.BoneTableIndex];
+        if (!table.Any(b => IsBreast(m.BoneNames[b]))) return 0;
+        var pe = m.Element(mi, VUsage.Position);
+        if (pe == null) return 0;
+        var W = new Dictionary<string, float>[n];
+        var node = new int[n];
+        var key = new Dictionary<(int, int, int), int>();
+        for (int v = 0; v < n; v++)
+        {
+            W[v] = Normalized(WeightsOf(m, mi, v, table));
+            var p = m.ReadVec(mi, pe, v);
+            var k = ((int)MathF.Round(p.X * 20000), (int)MathF.Round(p.Y * 20000), (int)MathF.Round(p.Z * 20000));
+            if (!key.TryGetValue(k, out int id)) { id = key.Count; key[k] = id; }
+            node[v] = id;
+        }
+        int nodes = key.Count;
+        var nb = new HashSet<int>[nodes];
+        var idx = m.ReadIndices(mi);
+        for (int k = 0; k + 2 < idx.Length; k += 3)
+            for (int j = 0; j < 3; j++)
+            {
+                int a = node[idx[k + j]], b = node[idx[k + (j + 1) % 3]];
+                if (a == b) continue;
+                (nb[a] ??= new()).Add(b); (nb[b] ??= new()).Add(a);
+            }
+        var share = new float[2][];
+        for (int sd = 0; sd < 2; sd++)
+        {
+            var (jm, iv) = Breasts[sd];
+            var sum = new float[nodes]; var cnt = new int[nodes];
+            for (int v = 0; v < n; v++) { sum[node[v]] += W[v].GetValueOrDefault(jm) + W[v].GetValueOrDefault(iv); cnt[node[v]]++; }
+            var x = new float[nodes];
+            for (int i = 0; i < nodes; i++) x[i] = cnt[i] > 0 ? sum[i] / cnt[i] : 0;
+            if (x.All(z => z <= 1e-4f)) { share[sd] = x; continue; }
+            for (int pass = 0; pass < passes; pass++)
+            {
+                var y = (float[])x.Clone();
+                for (int i = 0; i < nodes; i++)
+                {
+                    if (nb[i] == null || nb[i].Count == 0) continue;
+                    float a = 0; foreach (int o in nb[i]) a += x[o];
+                    y[i] = 0.5f * x[i] + 0.5f * a / nb[i].Count;
+                }
+                x = y;
+            }
+            share[sd] = x;
+        }
+        int changed = 0;
+        for (int v = 0; v < n; v++)
+        {
+            var w = W[v];
+            if (w.Count == 0) continue;
+            var nw = EvenTo(w, share[0][node[v]], share[1][node[v]]);
+            if (ReferenceEquals(nw, w)) continue;
+            write(v, nw);
+            changed++;
+        }
+        return changed;
+    }
+
+    /// <summary>Weights (adding up to 1) with each side's breast share (j_mune + iv_c_mune) set to the one given: what comes
+    /// off goes onto the chest (j_sebo_c), what is added comes from the spine. Every other bone stays. w itself when nothing
+    /// changes by a visible amount.</summary>
+    public static Dictionary<string, float> EvenTo(Dictionary<string, float> w, float wantL, float wantR)
+    {
+        Dictionary<string, float>? res = null;
+        for (int sd = 0; sd < 2; sd++)
+        {
+            var (jm, iv) = Breasts[sd];
+            var cur = res ?? w;
+            float gm = cur.GetValueOrDefault(jm), gi = cur.GetValueOrDefault(iv), gear = gm + gi;
+            float want = Math.Clamp(sd == 0 ? wantL : wantR, 0f, 1f);
+            if (MathF.Abs(want - gear) < 0.5f / 255f) continue;
+            if (want < gear)
+            {
+                res ??= new Dictionary<string, float>(w);
+                float k = want / gear;
+                if (gm > 0) res[jm] = gm * k;
+                if (gi > 0) res[iv] = gi * k;
+                res["j_sebo_c"] = res.GetValueOrDefault("j_sebo_c") + gear * (1 - k);
+            }
+            else
+            {
+                var pool = cur.Where(kv => kv.Value > 1e-6f && BreastPool.Contains(kv.Key)).ToList();
+                float have = pool.Sum(kv => kv.Value), add = MathF.Min(want - gear, have);
+                if (add < 0.5f / 255f) continue;
+                res ??= new Dictionary<string, float>(w);
+                foreach (var kv in pool) res[kv.Key] = kv.Value - add * (kv.Value / have);
+                float rm = gear > 1e-6f ? gm / gear : 1f;
+                res[jm] = res.GetValueOrDefault(jm) + add * rm;
+                if (add * (1 - rm) > 1e-6f) res[iv] = res.GetValueOrDefault(iv) + add * (1 - rm);
+            }
+        }
+        if (res == null) return w;
+        foreach (var k in res.Where(kv => kv.Value <= 1e-6f).Select(kv => kv.Key).ToList()) res.Remove(k);
+        return res;
+    }
+
     /// <summary>The Soft fit's spread: 12 cm at 100%, in whole centimetres (each width is worked out once).</summary>
     public static float SoftRadius(float softness) => MathF.Round(Math.Clamp(softness, 0f, 1f) * 12f) / 100f;
 
@@ -794,6 +965,36 @@ public static class GearEditor
                     foreach (int k in softParts) { int mi = lodMeshes[k]; for (int v = 0; v < m.Meshes[mi].VertexCount; v++) cache.Soft.Remove((mi, v)); }
                     for (int i = 0; i < at.Count; i++) cache.Soft[at[i]] = spread[i];
                     cache.SoftKeys[l] = sk;
+                }
+            }
+            // 0.1.6: every cloth part's skin weights spread a little over the cloth around it, for the breasts' share
+            // (ChestDonor) - the skin's weights jump at the fold under the breast and cloth over that fold took either side
+            var chestParts = s.Yas.Enabled && body != null && !body.Empty
+                ? Enumerable.Range(0, lodMeshes.Count).Where(k => m.Meshes[lodMeshes[k]].VertexCount > 0 && !BodySurface.IsSkinMaterial(MatOf(lodMeshes[k]))
+                                                                   && !Follow.Active(s.FollowOf(k).what)).ToList()
+                : new List<int>();
+            if (chestParts.Count > 0)
+            {
+                string ck = $"{l}|{string.Join(",", chestParts)}";
+                if (!cache.ChestKeys.TryGetValue(l, out var hadC) || hadC != ck)
+                {
+                    var pos = new List<Vector3>(); var wts = new List<Dictionary<string, float>>(); var at = new List<(int, int)>();
+                    foreach (int k in chestParts)
+                    {
+                        int mi = lodMeshes[k];
+                        var mp = MovedPoints(mi, k);
+                        var found = new (float d, int tri, Vector3 bar)[mp.Length];
+                        System.Threading.Tasks.Parallel.For(0, mp.Length, new System.Threading.Tasks.ParallelOptions { CancellationToken = ct }, v => found[v] = body!.NearestTri(mp[v], 0.3f));
+                        for (int v = 0; v < mp.Length; v++)
+                        {
+                            if (found[v].tri < 0 || found[v].d > s.Yas.FadeEnd) continue;
+                            pos.Add(mp[v]); wts.Add(body!.WeightsAt(found[v].tri, found[v].bar)); at.Add((mi, v));
+                        }
+                    }
+                    var spread = BodySurface.Spread(pos, wts, ChestRadius);
+                    foreach (int k in chestParts) { int mi = lodMeshes[k]; for (int v = 0; v < m.Meshes[mi].VertexCount; v++) cache.Chest.Remove((mi, v)); }
+                    for (int i = 0; i < at.Count; i++) cache.Chest[at[i]] = spread[i];
+                    cache.ChestKeys[l] = ck;
                 }
             }
             var order = anyTight ? Enumerable.Range(0, lodMeshes.Count).OrderBy(k => BodySurface.IsSkinMaterial(MatOf(lodMeshes[k])) ? 0 : 1).ThenBy(k => k).ToList()
@@ -1127,7 +1328,7 @@ public static class GearEditor
                     // follows the breasts less, their bounce and their size alike (the same bone carries both)
                     if (yas)
                     {
-                        var cw = ChestShare(baseW, donor, donor != null ? Fade(dist, s.Yas) : 0f, chestScale);
+                        var cw = ChestShare(baseW, ChestDonor(donor, cache.Chest.GetValueOrDefault((mi, v)), dist), donor != null ? Fade(dist, s.Yas) : 0f, chestScale);
                         if (!ReferenceEquals(cw, baseW))
                         {
                             baseW = cw;
@@ -1159,6 +1360,9 @@ public static class GearEditor
                             }
                             copy = bw;
                         }
+                        // 0.1.6: off the skin (bridging the fold under the breast) the copied weights are evened out too
+                        if (copy != null && copy.Count > 0 && dc > ChestOffStart && !s.RemoveYas && !e.JiggleOff)
+                            copy = EvenBreasts(Normalized(copy), cache.Chest.GetValueOrDefault((mi, v)), dc);
                         if (copy != null && copy.Count > 0)
                         {
                             float ft = Fade(dc, s.Yas);
@@ -1301,6 +1505,19 @@ public static class GearEditor
                 }
             }
         }
+        // 0.1.6: the breasts' share fades over the cloth's own neighbours (see SmoothBreasts)
+        if (weights && s.Yas.Enabled && !s.RemoveYas && s.Yas.Master > 0f)
+            for (int l = 0; l < m.LodCount; l++)
+            {
+                var lm = m.LodMeshes(l).ToList();
+                for (int k = 0; k < lm.Count; k++)
+                {
+                    int mi = lm[k];
+                    if (BodySurface.IsSkinMaterial(MatOf(mi)) || Follow.Active(s.FollowOf(k).what) || s.For(k).JiggleOff || s.For(k).NoYas) continue;
+                    int n = SmoothBreasts(m, mi, BreastPasses, (v, w) => WriteNamed(m, mi, v, w, m.WeightSlots(mi), addedBones, res));
+                    if (l == 0) res.ChestSmoothed += n;
+                }
+            }
         if (res.PointsMoved > 0) m.GrowBoxes(lo, hi);
         if (rig != null) res.HairCheck = Hair.Check(m, rig);     // what each part rides now (0.1.17: shown on the Hair / Hats tab)
         res.BonesAdded = m.BoneNames.Count - startBones;
