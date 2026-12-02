@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.1.7
+
+Back to 0.1.5's jiggle weights.
+
+What happened
+
+After 0.1.6, some tops came apart round the breasts, with gaps between parts that sit together. Changing breast size, or a loose or "Flowy" top, gave a boxy shape under the breasts.
+
+What we found
+
+0.1.6 evened out the breasts' share over each top's own triangles. On the body, every point at the edge of the breast has weight on both breast bones; 0.1.6 added the new weight to the main breast bone only. On a top saved with 0.1.6, 41% of the points at the edge of the breast were on that one bone, against none on the body. Those points can bend differently from the skin, and from the parts next to them, when the breasts change size.
+
+What 0.1.7 changes
+
+- The jiggle weights are made exactly as in 0.1.5. The soft edge from 0.1.6 is gone for now; it will come back once it's been checked in game.
+
+For a top you saved with 0.1.6: open Backups and press Restore on the copy from before that save. Saving it again in 0.1.7 is not enough, because the weights 0.1.6 added stay in the file.
+
 ## 0.1.6
 
 Fix: a hard, chunky outline round the breasts on some tops.
