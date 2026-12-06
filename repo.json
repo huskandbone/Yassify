@@ -3,7 +3,7 @@
     "Author": "Husk & Bone",
     "Name": "Yassify",
     "InternalName": "Yassify",
-    "AssemblyVersion": "0.1.7.0",
+    "AssemblyVersion": "0.1.8.0",
     "Description": "Pick a piece you're wearing (from a Penumbra mod) and give it YAS jiggle copied from the YAS body you have on, with live sliders per area - butt, chest, belly, thighs and more. Choose how it fits: as made, hugging the skin (leggings, bodysuits) or flowy (skirts, dresses). Tops and bottoms made for one Neolithe shape can be refit to another (XS - L, Almond, Hazelnut, Macadamia, Pushup, Neobelly, Buff...). Everything shows on your character live; nothing is written until you press Save, and the old file is backed up first so you can put it back.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/huskandbone/Yassify",
@@ -23,7 +23,7 @@
     "DownloadLinkInstall": "https://github.com/huskandbone/Yassify/releases/latest/download/latest.zip",
     "DownloadLinkUpdate": "https://github.com/huskandbone/Yassify/releases/latest/download/latest.zip",
     "DownloadLinkTesting": "https://github.com/huskandbone/Yassify/releases/latest/download/latest.zip",
-    "LastUpdate": 1796219264,
-    "Changelog": "Back to 0.1.5's jiggle weights.\n\nWhat happened\n\nAfter 0.1.6, some tops came apart round the breasts, with gaps between parts that sit together. Changing breast size, or a loose or \"Flowy\" top, gave a boxy shape under the breasts.\n\nWhat we found\n\n0.1.6 evened out the breasts' share over each top's own triangles. On the body, every point at the edge of the breast has weight on both breast bones; 0.1.6 added the new weight to the main breast bone only. On a top saved with 0.1.6, 41% of the points at the edge of the breast were on that one bone, against none on the body. Those points can bend differently from the skin, and from the parts next to them, when the breasts change size.\n\nWhat 0.1.7 changes\n\n- The jiggle weights are made exactly as in 0.1.5. The soft edge from 0.1.6 is gone for now; it will come back once it's been checked in game.\n\nFor a top you saved with 0.1.6: open Backups and press Restore on the copy from before that save. Saving it again in 0.1.7 is not enough, because the weights 0.1.6 added stay in the file."
+    "LastUpdate": 1796562998,
+    "Changelog": "Yassify has a new install link.\n\n- It's one link for every Husk & Bone plugin: `https://raw.githubusercontent.com/huskandbone/plugins/main/repo.json`\n- Already have Yassify? You don't need to do anything. The link you installed it from keeps working and keeps getting every update.\n- The first time you're in game after this update, a small window shows the link once, with a Copy button.\n- To find it again: the how-to (`/yassify help`) has it at the bottom, or type `/yassify link`.\n\nNothing else changes: jiggle, fits and refits are exactly as in 0.1.7."
   }
 ]
