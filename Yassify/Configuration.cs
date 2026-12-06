@@ -26,4 +26,7 @@ public sealed class Configuration : IPluginConfiguration
 
     /// <summary>The how-to pops up by itself the first time.</summary>
     public bool SeenHelp;
+
+    /// <summary>0.1.8: the Husk & Bone install link pops up once by itself.</summary>
+    public bool SeenNewLink;
 }

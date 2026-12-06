@@ -11,6 +11,7 @@ namespace Yassify.Ui;
 public sealed class HelpWindow : Window
 {
     readonly Plugin _p;
+    DateTime _copiedAt = DateTime.MinValue;
     static float S => ImGuiHelpers.GlobalScale;
 
     public HelpWindow(Plugin p) : base("How to yassify###YassifyHelp")
@@ -64,8 +65,13 @@ public sealed class HelpWindow : Window
             "After saving: Backups > Restore puts the old file back.",
             "Nothing in the list? Make sure the outfit comes from a Penumbra mod and you're wearing it, then click the refresh button.");
 
+        Theme.Section(FontAwesomeIcon.Link, "The install link");
+        ImGui.TextWrapped("One link for every Husk & Bone plugin. Already have Yassify? You don't need to do anything - the link you installed it from keeps getting every update.");
+        LinkWindow.DrawLink(_p, ref _copiedAt);
+        if (Theme.SoftButton(FontAwesomeIcon.ExternalLinkAlt, "Moving to the new link")) Dalamud.Utility.Util.OpenLink(LinkWindow.SwitchSteps);
+
         ImGui.Spacing();
-        ImGui.TextDisabled("Yassify by Husk & Bone  -  /yassify to open, /yassify help for this.");
+        ImGui.TextDisabled("Yassify by Husk & Bone  -  /yassify to open, /yassify help for this, /yassify link for the install link.");
     }
 
     static void Part(FontAwesomeIcon icon, string title, params string[] lines)

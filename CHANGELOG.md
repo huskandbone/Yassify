@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.8
+
+Yassify has a new install link.
+
+- It's one link for every Husk & Bone plugin: `https://raw.githubusercontent.com/huskandbone/plugins/main/repo.json`
+- Already have Yassify? You don't need to do anything. The link you installed it from keeps working and keeps getting every update.
+- The first time you're in game after this update, a small window shows the link once, with a Copy button.
+- To find it again: the how-to (`/yassify help`) has it at the bottom, or type `/yassify link`.
+
+Nothing else changes: jiggle, fits and refits are exactly as in 0.1.7.
+
 ## 0.1.7
 
 Back to 0.1.5's jiggle weights.
