@@ -7,6 +7,16 @@ A Dalamud plugin for FFXIV, made to share with friends.</p>
 
 ---
 
+> **New install link:** Yassify now installs from the Husk & Bone link. It's one link for every Husk & Bone
+> plugin, so if you want to see what else Husk & Bone makes, this is the one to add:
+>
+> ```
+> https://raw.githubusercontent.com/huskandbone/plugins/main/repo.json
+> ```
+>
+> **Already installed Yassify?** You don't need to do anything. The old link keeps working and keeps getting every
+> update. To move to the new link anyway, follow [these three steps](https://github.com/huskandbone/plugins#already-installed-one-from-its-own-link), all three in one go.
+
 ## What it does
 
 - **Adds YAS jiggle to the outfit you're wearing.** Pick a piece and Yassify copies the jiggle from the YAS body you have on, so the cloth bounces with your skin instead of floating over it.
@@ -22,7 +32,7 @@ A Dalamud plugin for FFXIV, made to share with friends.</p>
 1. In game, open Dalamud's settings (`/xlsettings`) and go to **Experimental**.
 2. Under **Custom Plugin Repositories**, paste this and click **+**, then **Save**:
    ```
-   https://raw.githubusercontent.com/huskandbone/Yassify/main/repo.json
+   https://raw.githubusercontent.com/huskandbone/plugins/main/repo.json
    ```
 3. Open the plugin installer (`/xlplugins`), search for **Yassify**, and install it.
 
