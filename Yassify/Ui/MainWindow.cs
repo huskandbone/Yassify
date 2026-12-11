@@ -152,6 +152,10 @@ public sealed class MainWindow : Window
             if (ImGui.SmallButton("OK##settingsnote")) _p.SettingsNote = "";
         }
         DrawBanner();
+        // 0.1.9: no longer updated
+        Theme.IconText(FontAwesomeIcon.ExclamationCircle, "Yassify is no longer updated: Tailor is its successor.", Theme.Peach, Theme.Peach);
+        ImGui.SameLine();
+        if (ImGui.SmallButton("How to switch##tailor")) _p.NewLink.IsOpen = true;
         DrawBodyChip();
         DrawSkeletonNotice();
         DrawStrayNotice();

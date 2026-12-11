@@ -29,4 +29,7 @@ public sealed class Configuration : IPluginConfiguration
 
     /// <summary>0.1.8: the Husk & Bone install link pops up once by itself.</summary>
     public bool SeenNewLink;
+
+    /// <summary>0.1.9: "Don't show this again" on the Tailor notice (otherwise it pops up once each time you play).</summary>
+    public bool SeenTailorNotice;
 }

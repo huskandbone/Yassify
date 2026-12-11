@@ -65,13 +65,13 @@ public sealed class HelpWindow : Window
             "After saving: Backups > Restore puts the old file back.",
             "Nothing in the list? Make sure the outfit comes from a Penumbra mod and you're wearing it, then click the refresh button.");
 
-        Theme.Section(FontAwesomeIcon.Link, "The install link");
-        ImGui.TextWrapped("One link for every Husk & Bone plugin. Already have Yassify? You don't need to do anything - the link you installed it from keeps getting every update.");
+        Theme.Section(FontAwesomeIcon.Link, "Yassify is no longer updated");
+        ImGui.TextWrapped("Tailor is its successor: everything Yassify does and a lot more. Install it from the Husk & Bone link, then switch Yassify off in /xlplugins.");
         LinkWindow.DrawLink(_p, ref _copiedAt);
-        if (Theme.SoftButton(FontAwesomeIcon.ExternalLinkAlt, "Moving to the new link")) Dalamud.Utility.Util.OpenLink(LinkWindow.SwitchSteps);
+        if (Theme.SoftButton(FontAwesomeIcon.ExternalLinkAlt, "Tailor's page")) Dalamud.Utility.Util.OpenLink(LinkWindow.TailorPage);
 
         ImGui.Spacing();
-        ImGui.TextDisabled("Yassify by Husk & Bone  -  /yassify to open, /yassify help for this, /yassify link for the install link.");
+        ImGui.TextDisabled("Yassify by Husk & Bone  -  /yassify to open, /yassify help for this, /yassify tailor for how to switch to Tailor.");
     }
 
     static void Part(FontAwesomeIcon icon, string title, params string[] lines)

@@ -48,7 +48,7 @@ public sealed class Plugin : IDalamudPlugin
     public List<WornBodyFile> WornBody = new();      // when using the body your character has on
     bool _bodyRetry;
     DateTime _bodyRetryAt = DateTime.MinValue;
-    bool _linkAsked;                                 // the link window opened this session (it shows until closed once)
+    bool _linkAsked;                                 // 0.1.9: the Tailor notice opened this session (once each time you play)
     bool _startPending = true;                       // the first frame does what needs the game (see the constructor)
 
     readonly WindowSystem _windows = new("Yassify");
@@ -79,12 +79,14 @@ public sealed class Plugin : IDalamudPlugin
         _windows.AddWindow(_main);
         _windows.AddWindow(Help);
         _windows.AddWindow(NewLink);
+        // every window stays inside the game's window (one past its edge becomes a window of its own and costs frames)
+        foreach (var each in _windows.Windows) each.ForceMainWindow = true;
         PI.UiBuilder.Draw += DrawUi;
         PI.UiBuilder.OpenMainUi += OpenMain;
         PI.UiBuilder.OpenConfigUi += OpenMain;      // the installer's settings button: the settings live in the window
         Commands.AddHandler(Command, new CommandInfo((_, args) => OnCommand(args))
         {
-            HelpMessage = "Open Yassify (YAS jiggle and Neolithe refits for the outfit you're wearing). /yassify help - the how-to. /yassify link - the install link.",
+            HelpMessage = "Open Yassify (YAS jiggle and Neolithe refits for the outfit you're wearing). /yassify help - the how-to. /yassify tailor - Yassify is no longer updated: how to switch to Tailor.",
         });
         // Nothing here may read the game: Dalamud builds plugins off the game's main thread, and reading
         // your character there throws ("Not on main thread!"). The body loads on the first frame instead.
@@ -93,8 +95,8 @@ public sealed class Plugin : IDalamudPlugin
 
     void OnUpdate(IFramework _)
     {
-        // 0.1.8: the new install link pops up once, the first time you're in game after updating
-        if (!_linkAsked && !Config.SeenNewLink && Objects.LocalPlayer != null)
+        // 0.1.9: Yassify is no longer updated: the Tailor notice pops up once each time you play, until "Don't show this again"
+        if (!_linkAsked && !Config.SeenTailorNotice && Objects.LocalPlayer != null)
         {
             _linkAsked = true;
             NewLink.IsOpen = true;
@@ -287,7 +289,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         var a = args.Trim().ToLowerInvariant();
         if (a is "help" or "howto" or "how") { Help.IsOpen = true; return; }
-        if (a is "link" or "repo" or "install") { NewLink.IsOpen = true; return; }
+        if (a is "tailor" or "link" or "repo" or "install") { NewLink.IsOpen = true; return; }
         _main.Toggle();
     }
 

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.9
+
+Yassify is no longer updated. **Tailor** is its successor: it does everything Yassify does (YAS jiggle, the three fits,
+Neolithe refits, backups) and a lot more.
+
+- Install Tailor from the Husk & Bone link: `https://raw.githubusercontent.com/huskandbone/plugins/main/repo.json`
+  (already have that link? Tailor is in the installer already). Then switch Yassify off.
+- A small window says this once each time you play, until you press "Don't show this again". `/yassify tailor` brings
+  it back.
+- Yassify keeps working as it is if you'd rather keep it for now. Nothing else changes.
+
 ## 0.1.8
 
 Yassify has a new install link.
