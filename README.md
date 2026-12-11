@@ -7,15 +7,18 @@ A Dalamud plugin for FFXIV, made to share with friends.</p>
 
 ---
 
-> **New install link:** Yassify now installs from the Husk & Bone link. It's one link for every Husk & Bone
-> plugin, so if you want to see what else Husk & Bone makes, this is the one to add:
+> **Yassify is now part of Tailor.** [Tailor](https://github.com/huskandbone/Tailor) does everything Yassify did (YAS
+> jiggle, the three fits, Neolithe refits, backups) and a lot more: refits between bodies, hair bones and physics, hats
+> over your hair, and what makes you heavy for other players. Yassify gets no more updates.
+>
+> **To switch:** in `/xlplugins`, switch Yassify off, then install **Tailor** from the Husk & Bone link (one link for
+> every Husk & Bone plugin):
 >
 > ```
 > https://raw.githubusercontent.com/huskandbone/plugins/main/repo.json
 > ```
 >
-> **Already installed Yassify?** You don't need to do anything. The old link keeps working and keeps getting every
-> update. To move to the new link anyway, follow [these three steps](https://github.com/huskandbone/plugins#already-installed-one-from-its-own-link), all three in one go.
+> Already have that link? Tailor is in the installer already. Yassify keeps working as it is if you'd rather keep it.
 
 ## What it does
 
